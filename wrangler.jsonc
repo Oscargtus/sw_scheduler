@@ -12,8 +12,7 @@
     {
       "binding": "DB",
       "database_name": "sw-scheduler",
-      // Replace with the id printed by `npx wrangler d1 create sw-scheduler` before deploying.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "db4bd006-1220-4cd2-b43c-c8d7f93c0896",
       "migrations_dir": "migrations"
     }
   ],
@@ -21,9 +20,9 @@
     // Cloudflare Access (Zero Trust) settings, shown when Access is enabled on this Worker.
     // TEAM_DOMAIN looks like "https://<team>.cloudflareaccess.com". Empty = sign-in disabled (API answers 503).
     "TEAM_DOMAIN": "",
-    "POLICY_AUD": "",
-    // Comma-separated admin emails that always have access (the first coordinator).
-    "ADMIN_EMAILS": ""
+    "POLICY_AUD": ""
+    // ADMIN_EMAILS (comma-separated first coordinators) is a secret so emails stay out of
+    // this public repo: `npx wrangler secret put ADMIN_EMAILS`. Locally it comes from .dev.vars.
   },
   "observability": { "enabled": true }
 }

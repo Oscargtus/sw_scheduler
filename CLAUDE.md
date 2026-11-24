@@ -58,4 +58,5 @@ Then open http://localhost:8765/demo.html.
 ## Deployment
 
 - Separate Cloudflare account for this app (not the owner's blog account). Run `npx wrangler whoami` before any `--remote` or `deploy` command and stop if it's the wrong account.
-- Production sign-in needs `TEAM_DOMAIN`, `POLICY_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` `vars`; without them the API answers 503.
+- Production sign-in needs `TEAM_DOMAIN` and `POLICY_AUD` in `wrangler.jsonc` `vars` and the `ADMIN_EMAILS` secret (`npx wrangler secret put ADMIN_EMAILS`; never commit emails, the repo is public). Without them the API answers 503.
+- Production: Worker and D1 database `sw-scheduler`, URL https://sw-scheduler.sw-scheduler.workers.dev.

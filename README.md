@@ -62,7 +62,7 @@ All of these are editable on the **Tasks** page. Regenerating a week keeps manua
 
 | | Coordinator (admin) | Student |
 |---|---|---|
-| Who | Emails in `ADMIN_EMAILS` (config) or added on **Settings → Admins** | Active student whose profile email matches |
+| Who | Emails in the `ADMIN_EMAILS` secret or added on **Settings → Admins** | Active student whose profile email matches |
 | Can | Everything | See own profile, availability and schedule; see the team week/day schedule (names only); report absences for today or later; cancel own absence while it still needs cover |
 
 The Worker enforces this on every API call; the UI only hides controls. A student without an email on their profile can't sign in. An email that isn't registered sees a "You don't have access yet" page.
@@ -90,7 +90,10 @@ Use a Cloudflare account dedicated to this app (not a personal or blog account),
    npm run deploy
    ```
 5. Turn on sign-in. In the Cloudflare dashboard open the Worker → Settings → Domains & Routes and enable **Cloudflare Access** for the `workers.dev` URL (menu names may change). Use the **One-time PIN** login method and an **Allow → Everyone** policy: the app's own list (students' emails + admins) decides who gets in.
-6. Copy the **team domain** and **AUD tag** shown when Access is enabled into `wrangler.jsonc` → `vars.TEAM_DOMAIN` and `vars.POLICY_AUD`, put your email in `vars.ADMIN_EMAILS`, and deploy again.
+6. Copy the **team domain** and **AUD tag** shown when Access is enabled into `wrangler.jsonc` → `vars.TEAM_DOMAIN` and `vars.POLICY_AUD`. Store the coordinator email(s) as a secret, so they stay out of this public repo, then deploy again:
+   ```bash
+   npx wrangler secret put ADMIN_EMAILS
+   ```
 
 The app is served at `https://sw-scheduler.<account>.workers.dev`. Each person who signs in uses one of the 50 free Zero Trust seats; remove people who left under Zero Trust → Users.
 
