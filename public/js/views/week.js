@@ -25,18 +25,19 @@ export async function render({ root, parts, query, rerender, setQuery }) {
   const pendingAbs = week.absences.filter((a) => a.resolution === 'pending').length;
   const workDates = week.dates.filter((d) => !d.holiday);
   const underCap = real.filter((s) => (week.totals[s.id]?.scheduledMin || 0) + (week.totals[s.id]?.absentMin || 0) < s.weeklyCapMin);
+  const admin = store.isAdmin;
 
   root.innerHTML = `
     <div class="ui-page-header">
       <div><h1 class="ui-page-title" tabindex="-1">Week schedule</h1><p class="app-secondary">Monday to Friday, student hours ${esc(formatRange(store.settings.dayStart, store.settings.dayEnd))}</p></div>
-      <div class="app-row">
+      ${admin ? `<div class="app-row">
         ${week.generated ? `<button class="ui-btn ui-btn--neutral" data-act="copy">${icon('copy', { sm: true })}Copy previous week</button>` : ''}
         ${tofillMin ? `<button class="ui-btn ui-btn--soft tone-warning" data-act="replace">${icon('swap', { sm: true })}Replace ToFill</button>` : ''}
         <button class="ui-btn" data-act="generate">${icon('spark', { sm: true })}${week.generated ? 'Regenerate' : 'Generate schedule'}</button>
-      </div>
+      </div>` : `<a class="ui-btn ui-btn--neutral" href="#/students/${store.me.studentId}?tab=schedule&week=${monday}">${icon('clock', { sm: true })}My schedule</a>`}
     </div>
 
-    ${week.generated ? `<div class="ui-grid">
+    ${admin && week.generated ? `<div class="ui-grid">
       ${statCard({ label: 'Student hours scheduled', value: hours(scheduledMin), meta: `of ${hours(capMin)} available`, tone: 'primary', iconName: 'clock' })}
       ${statCard({ label: 'ToFill hours', value: hours(tofillMin), meta: tofillMin ? 'Open positions to hire or cover' : 'No open positions', tone: tofillMin ? 'warning' : 'success', iconName: 'users' })}
       ${statCard({ label: 'Uncovered', value: hours(gapMin), meta: gapMin ? 'Required positions with nobody' : 'Every required position covered', tone: gapMin ? 'danger' : 'success', iconName: 'alert' })}
@@ -44,12 +45,12 @@ export async function render({ root, parts, query, rerender, setQuery }) {
     </div>` : ''}
 
     ${lastResult ? `<div class="ui-alert tone-success" role="status"><span class="ui-alert__icon" aria-hidden="true">${icon('check', { sm: true })}</span><div class="ui-alert__content"><p class="ui-alert__body">${esc(lastResult)}</p></div><button class="ui-alert__close" data-act="dismiss" aria-label="Dismiss">${icon('x', { sm: true })}</button></div>` : ''}
-    ${week.gaps.length ? alertHtml({
+    ${admin && week.gaps.length ? alertHtml({
       tone: 'danger',
       title: `${week.gaps.length} uncovered ${week.gaps.length === 1 ? 'position' : 'positions'}`,
       body: `<ul class="app-gap-list">${week.gaps.slice(0, 8).map((g) => `<li>${esc(formatDateShort(g.date))} · ${g.daily ? `${hours(g.minutes)} missing` : esc(formatRange(g.start, g.end))} · ${esc(store.task(g.taskId)?.name || '')}</li>`).join('')}${week.gaps.length > 8 ? `<li>and ${week.gaps.length - 8} more</li>` : ''}</ul>`,
     }) : ''}
-    ${week.generated && underCap.length ? alertHtml({
+    ${admin && week.generated && underCap.length ? alertHtml({
       tone: 'warning',
       title: 'Below weekly hours',
       body: underCap.map((s) => `${esc(fullName(s))}: ${hours((week.totals[s.id]?.scheduledMin || 0) + (week.totals[s.id]?.absentMin || 0))} of ${hours(s.weeklyCapMin)}`).join(' · ') + `. Check their availability${workDates.length < 5 ? ', or regenerate to spread hours over the open days' : ''}.`,
@@ -71,11 +72,11 @@ export async function render({ root, parts, query, rerender, setQuery }) {
       <div class="ui-card__body ui-table-wrap app-clip">
         ${week.generated || workDates.length < 5
           ? (mode === 'student' ? byStudent(week, monday) : byTask(week, monday))
-          : emptyState({
+          : admin ? emptyState({
             title: 'No schedule for this week yet',
             body: 'Generate it from each student’s availability, or copy the previous week.',
             action: `<div class="app-row"><button class="ui-btn ui-btn--neutral" data-act="copy">${icon('copy', { sm: true })}Copy previous week</button><button class="ui-btn" data-act="generate">${icon('spark', { sm: true })}Generate schedule</button></div>`,
-          })}
+          }) : emptyState({ title: 'No schedule for this week yet', body: 'The coordinator hasn’t published this week. Check back later.' })}
       </div>
     </section>`;
 
@@ -83,7 +84,7 @@ export async function render({ root, parts, query, rerender, setQuery }) {
     const modeBtn = e.target.closest('[data-mode]');
     if (modeBtn) return setQuery({ view: modeBtn.dataset.mode === 'task' ? 'task' : null });
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act) return;
+    if (!act || (!admin && act !== 'dismiss')) return;
     try {
       if (act === 'dismiss') return e.target.closest('.ui-alert').remove();
       if (act === 'generate') await generate(week, monday);

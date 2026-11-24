@@ -1,0 +1,6 @@
+# Copy to .dev.vars (gitignored) for local development.
+# DEV_AUTH=1 enables the "sign in as" page at http://localhost:8787/api/dev/login.
+# It only works on localhost and never when TEAM_DOMAIN is set.
+DEV_AUTH=1
+# Admins that always exist (comma-separated). In production set this in wrangler.jsonc.
+ADMIN_EMAILS=admin@example.test

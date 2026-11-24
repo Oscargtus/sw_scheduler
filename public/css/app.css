@@ -106,6 +106,8 @@
   border: 1px dashed var(--tone-border);
 }
 .ui-event.app-event--absent { opacity: 0.6; }
+/* The signed-in student's own shifts stand out in the shared day view. */
+.ui-event.app-event--mine { box-shadow: inset 0 0 0 2px var(--tone-border); }
 .ui-event.app-event--absent .ui-event__title { text-decoration: line-through; }
 button.ui-event { border: 0; font: inherit; text-align: left; cursor: pointer; }
 
@@ -150,3 +152,20 @@ button.ui-event { border: 0; font: inherit; text-align: left; cursor: pointer; }
 /* Gives absolutely positioned children (e.g. ui-sr-only text) a containing
    block inside the horizontal scroller, so they can't widen the page. */
 .app-clip { position: relative; }
+
+/* ---- Signed-in user ----------------------------------------------------- */
+.app-user { display: flex; align-items: center; gap: var(--space-2); }
+.app-user__email { font-size: var(--text-sm); color: var(--text-secondary); }
+@media (max-width: 767.98px) { .app-user__email { display: none; } }
+
+/* Role-specific elements show only for that role (hidden until the role is known). */
+body:not([data-user-role="admin"]) [data-role="admin"],
+body:not([data-user-role="student"]) [data-role="student"] { display: none !important; }
+
+.app-dl { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 1fr); gap: var(--space-3) var(--space-4); margin: 0; }
+.app-dl dt { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-label); }
+.app-dl dd { margin: 0; color: var(--text-primary); }
+@media (max-width: 575.98px) { .app-dl { grid-template-columns: minmax(0, 1fr); } .app-dl dd { margin-bottom: var(--space-2); } }
+
+.app-center { max-width: 560px; margin: var(--space-16) auto; }
+.ui-nav__link > [data-role] { flex: 1; }

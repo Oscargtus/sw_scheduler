@@ -23,19 +23,21 @@ export async function render({ root, query, setQuery, rerender }) {
 
   root.innerHTML = `
     <div class="ui-page-header">
-      <div><h1 class="ui-page-title" tabindex="-1">Absences</h1><p class="app-secondary">Students report the days or hours they can’t come in. Their shifts are marked absent so someone else can cover.</p></div>
+      <div><h1 class="ui-page-title" tabindex="-1">${store.isAdmin ? 'Absences' : 'My absences'}</h1><p class="app-secondary">${store.isAdmin
+        ? 'Students report the days or hours they can’t come in. Their shifts are marked absent so someone else can cover.'
+        : 'Let the office know when you can’t come in. The coordinator will find someone to cover your shift.'}</p></div>
     </div>
     ${detail ? detailCard(detail) : ''}
     <div class="ui-grid" style="--ui-grid-min: 340px">
       <form class="ui-card" id="report" novalidate>
         <header class="ui-card__header"><h2 class="ui-card__title">Report an absence</h2></header>
         <div class="ui-card__body app-stack">
-          <div class="ui-field"><label class="ui-label" for="ab-student">Student</label>
+          ${store.isAdmin ? `<div class="ui-field"><label class="ui-label" for="ab-student">Student</label>
             <select class="ui-select" id="ab-student" name="studentId" required>
               <option value="">Choose a student</option>
               ${store.activeStudents.map((s) => `<option value="${s.id}"${s.id === preStudent ? ' selected' : ''}>${esc(fullName(s))}</option>`).join('')}
-            </select></div>
-          <div class="ui-field"><label class="ui-label" for="ab-date">Date</label><input class="ui-input" id="ab-date" name="date" type="date" value="${preDate}" required></div>
+            </select></div>` : `<input type="hidden" name="studentId" value="${store.me.studentId}"><p class="app-secondary">Reporting for <span class="app-strong">${esc(fullName(store.student(store.me.studentId)))}</span></p>`}
+          <div class="ui-field"><label class="ui-label" for="ab-date">Date</label><input class="ui-input" id="ab-date" name="date" type="date" value="${preDate}"${store.isAdmin ? '' : ` min="${todayISO()}"`} required></div>
           <label class="ui-check"><input type="checkbox" name="fullDay" id="ab-full" checked> Whole day</label>
           <div class="app-form-grid" id="ab-times" hidden>
             <div class="ui-field"><label class="ui-label" for="ab-start">From</label>${timeSelect({ id: 'ab-start', name: 'start', value: dayStart, from: dayStart, to: dayEnd - 30 })}</div>
@@ -93,15 +95,17 @@ export async function render({ root, query, setQuery, rerender }) {
 
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cover]');
-    if (!b) return;
+    if (!b || (!store.isAdmin && b.dataset.cover !== 'delete')) return;
     const pieceId = Number(b.dataset.piece);
     const action = b.dataset.cover;
     try {
       if (action === 'delete') {
-        const ok = await confirmDialog({ title: 'Delete this absence?', message: 'The student’s shifts go back to normal and any replacements are removed.', confirmLabel: 'Delete absence', danger: true });
+        const ok = store.isAdmin
+          ? await confirmDialog({ title: 'Delete this absence?', message: 'The student’s shifts go back to normal and any replacements are removed.', confirmLabel: 'Delete absence', danger: true })
+          : await confirmDialog({ title: 'Cancel this absence?', message: 'Your shifts go back on the schedule as before.', confirmLabel: 'Cancel absence', cancelLabel: 'Keep it', danger: true });
         if (!ok) return;
         await api(`/absences/${detail.id}`, { method: 'DELETE' });
-        toast('Absence deleted');
+        toast(store.isAdmin ? 'Absence deleted' : 'Absence cancelled');
         return setQuery({ id: null });
       }
       const body = { assignmentId: pieceId, action };
@@ -123,9 +127,15 @@ export async function render({ root, query, setQuery, rerender }) {
 function detailCard(a) {
   const s = store.student(a.studentId);
   const { dayStart, dayEnd } = store.settings;
+  const admin = store.isAdmin;
+  const canCancel = admin || (a.resolution === 'pending' && a.date >= todayISO());
   const pieceRow = (p) => {
     const task = store.task(p.taskId);
     const when = `<span class="app-row">${dot(task?.tone || 'neutral')}<span class="app-strong">${esc(formatRange(p.start, p.end))}</span><span class="app-secondary">${esc(task?.name || '')}</span></span>`;
+    if (!admin) {
+      const label = !p.coverStatus ? ['warning', 'Waiting for cover'] : p.coverStatus === 'uncovered' ? ['neutral', 'Not covered'] : ['success', 'Covered'];
+      return `<div class="app-piece">${when}<span class="ui-status tone-${label[0]}">${label[1]}</span></div>`;
+    }
     if (p.coverStatus) {
       const text = p.coverStatus === 'replaced'
         ? `Covered by ${studentLink(p.replacement?.studentId)}`
@@ -153,7 +163,7 @@ function detailCard(a) {
         <p class="app-muted">${a.end - a.start >= dayEnd - dayStart ? 'Whole day' : esc(formatRange(a.start, a.end))}${a.reason ? ` · ${esc(a.reason)}` : ''} · reported ${esc(a.reportedAt.slice(0, 16).replace('T', ' '))} UTC</p></div>
       <div class="app-row">
         ${a.resolution === 'pending' ? '<span class="ui-status tone-warning">Needs cover</span>' : '<span class="ui-status tone-success">Handled</span>'}
-        <button type="button" class="ui-btn ui-btn--danger-soft ui-btn--sm" data-cover="delete">${icon('x', { sm: true })}Delete</button>
+        ${canCancel ? `<button type="button" class="ui-btn ui-btn--danger-soft ui-btn--sm" data-cover="delete">${icon('x', { sm: true })}${admin ? 'Delete' : 'Cancel absence'}</button>` : ''}
       </div>
     </header>
     <div class="ui-card__body">

@@ -17,5 +17,13 @@
       "migrations_dir": "migrations"
     }
   ],
+  "vars": {
+    // Cloudflare Access (Zero Trust) settings, shown when Access is enabled on this Worker.
+    // TEAM_DOMAIN looks like "https://<team>.cloudflareaccess.com". Empty = sign-in disabled (API answers 503).
+    "TEAM_DOMAIN": "",
+    "POLICY_AUD": "",
+    // Comma-separated admin emails that always have access (the first coordinator).
+    "ADMIN_EMAILS": ""
+  },
   "observability": { "enabled": true }
 }

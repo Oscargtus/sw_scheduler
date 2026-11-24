@@ -33,6 +33,8 @@
   <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
 </svg>
 
@@ -44,20 +46,23 @@
       <span class="ui-sidebar__logo"><svg class="ui-icon" aria-hidden="true"><use href="#i-cal"/></svg></span>
       <span class="ui-sidebar__name">FAO Scheduler</span>
     </a>
-    <nav class="ui-nav" aria-label="Main">
+    <nav class="ui-nav" aria-label="Main" id="main-nav" hidden>
       <div class="ui-nav__group">
         <span class="ui-nav__title">Schedule</span>
+        <a class="ui-nav__link" href="#/me" data-nav="me" data-role="student"><svg class="ui-icon" aria-hidden="true"><use href="#i-clock"/></svg><span>My schedule</span></a>
         <a class="ui-nav__link" href="#/week" data-nav="week"><svg class="ui-icon" aria-hidden="true"><use href="#i-cal"/></svg><span>Week</span></a>
         <a class="ui-nav__link" href="#/day" data-nav="day"><svg class="ui-icon" aria-hidden="true"><use href="#i-day"/></svg><span>Day</span></a>
       </div>
       <div class="ui-nav__group">
-        <span class="ui-nav__title">Team</span>
-        <a class="ui-nav__link" href="#/students" data-nav="students"><svg class="ui-icon" aria-hidden="true"><use href="#i-users"/></svg><span>Students</span></a>
-        <a class="ui-nav__link" href="#/absences" data-nav="absences"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Absences</span><span class="ui-count" id="pending-count" hidden></span></a>
+        <span class="ui-nav__title" data-role="admin">Team</span>
+        <span class="ui-nav__title" data-role="student">Me</span>
+        <a class="ui-nav__link" href="#/students" data-nav="students" data-role="admin"><svg class="ui-icon" aria-hidden="true"><use href="#i-users"/></svg><span>Students</span></a>
+        <a class="ui-nav__link" href="#/absences" data-nav="absences"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span data-role="admin">Absences</span><span data-role="student">My absences</span><span class="ui-count" id="pending-count" hidden></span></a>
       </div>
-      <div class="ui-nav__group">
+      <div class="ui-nav__group" data-role="admin">
         <span class="ui-nav__title">Settings</span>
         <a class="ui-nav__link" href="#/tasks" data-nav="tasks"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Tasks</span></a>
+        <a class="ui-nav__link" href="#/admins" data-nav="admins"><svg class="ui-icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Admins</span></a>
       </div>
     </nav>
   </aside>
@@ -71,6 +76,11 @@
       </div>
       <div class="ui-navbar__end">
         <button class="ui-icon-btn" id="theme" aria-label="Toggle dark theme"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <div class="app-user" id="user-box" hidden>
+          <span class="app-user__email" id="user-email"></span>
+          <span class="ui-badge ui-badge--soft ui-badge--sm" id="user-role"></span>
+          <a class="ui-btn ui-btn--ghost ui-btn--sm" id="sign-out" href="/cdn-cgi/access/logout"><svg class="ui-icon ui-icon--sm" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</a>
+        </div>
       </div>
     </header>
 

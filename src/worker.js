@@ -1,8 +1,12 @@
 // sw_scheduler API. Static files in public/ are served by Workers Assets;
 // only /api/* reaches this Worker (see run_worker_first in wrangler.jsonc).
+// Every route declares who may call it: 'admin' (default), 'user' (admin or
+// student, with checks inside the handler) or 'public' (dev sign-in only).
+// The browser UI hides admin controls, but this file is what enforces access.
 
 import { generateSchedule, findGaps } from '../public/shared/scheduler.js';
-import { addDays, isISODate, mondayOf, weekDates, weekdayOf, mergeRanges, rangeCovered } from '../public/shared/time.js';
+import { addDays, isISODate, mondayOf, weekDates, weekdayOf, mergeRanges, rangeCovered, todayISO } from '../public/shared/time.js';
+import { AuthError, identify, roleFor, parseEmailList, normalizeEmail, devAuthEnabled } from './auth.js';
 import {
   all, first, run, batch, getSettings, getStudents, getStudent, getTasks, getAssignments,
   getHolidays, getPlaceholder, toAbsence, toAssignment, toTask,
@@ -28,11 +32,28 @@ async function body(request) {
 }
 
 const routes = [];
-const route = (method, pattern, handler) => {
+/** access: 'admin' (default) | 'user' (admin or student) | 'public' */
+const route = (method, pattern, handler, access = 'admin') => {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '/?$');
-  routes.push({ method, re, keys, handler });
+  routes.push({ method, pattern, re, keys, handler, access });
 };
+
+/** Looks up the role for a verified email. */
+async function resolveUser(db, env, email) {
+  const [adminRows, studentRows] = await Promise.all([
+    all(db, 'SELECT email FROM admins'),
+    all(db, "SELECT id, email, active, is_placeholder FROM students WHERE email <> ''"),
+  ]);
+  const { role, studentId } = roleFor(email, {
+    admins: adminRows.map((r) => r.email),
+    bootstrapAdmins: parseEmailList(env.ADMIN_EMAILS),
+    students: studentRows.map((r) => ({ id: r.id, email: r.email, active: !!r.active, isPlaceholder: !!r.is_placeholder })),
+  });
+  return { email, role, studentId };
+}
+
+const signOutUrl = (env, url) => (devAuthEnabled(env, url) ? '/api/dev/logout' : '/cdn-cgi/access/logout');
 
 export default {
   async fetch(request, env) {
@@ -44,8 +65,21 @@ export default {
       if (!m) continue;
       const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
       try {
-        return await r.handler({ request, env, db: env.DB, url, params });
+        let user = null;
+        if (r.access !== 'public') {
+          const email = await identify(request, env, url);
+          user = await resolveUser(env.DB, env, email);
+          user.signOutUrl = signOutUrl(env, url);
+          if (r.access === 'admin' && user.role !== 'admin') {
+            throw new HttpError(403, user.role ? 'Only the coordinator can do this.' : 'Your email is not registered in the scheduler.', { code: user.role ? 'forbidden' : 'not_registered' });
+          }
+          if (r.access === 'user' && !user.role && r.pattern !== '/api/me') {
+            throw new HttpError(403, 'Your email is not registered in the scheduler.', { code: 'not_registered' });
+          }
+        }
+        return await r.handler({ request, env, db: env.DB, url, params, user });
       } catch (err) {
+        if (err instanceof AuthError) return json({ error: err.message, code: err.code }, err.status);
         if (err instanceof HttpError) return json({ error: err.message, ...err.extra }, err.status);
         console.error(err);
         return json({ error: 'Something went wrong on the server.' }, 500);
@@ -54,6 +88,25 @@ export default {
     return json({ error: 'Not found' }, 404);
   },
 };
+
+const isAdmin = (user) => user?.role === 'admin';
+
+function requireSelfOrAdmin(user, studentId) {
+  if (isAdmin(user) || (user?.studentId && user.studentId === studentId)) return;
+  throw new HttpError(403, 'You can only see your own information.', { code: 'forbidden' });
+}
+
+/** What a student may see about other students. */
+const publicStudent = (s) => ({
+  id: s.id,
+  firstName: s.firstName,
+  lastName: s.lastName,
+  isPlaceholder: s.isPlaceholder,
+  active: s.active,
+  weeklyCapMin: s.weeklyCapMin,
+});
+
+const visibleStudent = (user, s) => (isAdmin(user) || s.id === user?.studentId ? s : publicStudent(s));
 
 // ---------------------------------------------------------------------------
 // Validation helpers
@@ -106,10 +159,12 @@ const TONES = ['primary', 'secondary', 'success', 'warning', 'danger', 'info', '
 // ---------------------------------------------------------------------------
 // Bootstrap and settings
 
-route('GET', '/api/bootstrap', async ({ db }) => {
-  const [settings, tasks, students] = await Promise.all([getSettings(db), getTasks(db), getStudents(db, { includeInactive: true })]);
-  return json({ settings, tasks, students });
-});
+route('GET', '/api/me', async ({ user }) => json({ user }), 'user');
+
+route('GET', '/api/bootstrap', async ({ db, user }) => {
+  const [settings, tasks, students] = await Promise.all([getSettings(db), getTasks(db), getStudents(db, { includeInactive: isAdmin(user) })]);
+  return json({ settings, tasks, students: students.map((s) => visibleStudent(user, s)), user });
+}, 'user');
 
 // ---------------------------------------------------------------------------
 // Students
@@ -137,9 +192,16 @@ route('GET', '/api/students', async ({ db, url }) => {
   return json({ students: await getStudents(db, { includeInactive: url.searchParams.get('all') === '1' }) });
 });
 
+async function requireUniqueEmail(db, email, ignoreId = null) {
+  if (!email) return;
+  const dup = await first(db, "SELECT id, first_name FROM students WHERE email <> '' AND lower(email) = lower(?) AND id IS NOT ?", email, ignoreId);
+  if (dup) throw new HttpError(409, `${dup.first_name} already uses this email. Each student needs their own email to sign in.`);
+}
+
 route('POST', '/api/students', async ({ db, request }) => {
   const input = await body(request);
   const fields = studentFields(input);
+  await requireUniqueEmail(db, fields.email);
   fields.weekly_cap_min ??= 1200;
   const cols = Object.keys(fields);
   const res = await run(db, `INSERT INTO students (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...Object.values(fields));
@@ -152,11 +214,13 @@ route('POST', '/api/students', async ({ db, request }) => {
   return json({ student: await getStudent(db, id) }, 201);
 });
 
-route('GET', '/api/students/:id', async ({ db, params }) => {
-  const student = await getStudent(db, intParam(params.id, 'id'));
+route('GET', '/api/students/:id', async ({ db, params, user }) => {
+  const id = intParam(params.id, 'id');
+  requireSelfOrAdmin(user, id);
+  const student = await getStudent(db, id);
   if (!student) throw new HttpError(404, 'Student not found.');
   return json({ student });
-});
+}, 'user');
 
 route('PUT', '/api/students/:id', async ({ db, request, params }) => {
   const id = intParam(params.id, 'id');
@@ -164,6 +228,7 @@ route('PUT', '/api/students/:id', async ({ db, request, params }) => {
   if (!current) throw new HttpError(404, 'Student not found.');
   const fields = studentFields(await body(request), { partial: true });
   if (current.isPlaceholder) delete fields.active;
+  if ('email' in fields) await requireUniqueEmail(db, fields.email, id);
   const cols = Object.keys(fields);
   if (cols.length) {
     await run(db, `UPDATE students SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...Object.values(fields), id);
@@ -233,7 +298,7 @@ function taskFields(input) {
   return out;
 }
 
-route('GET', '/api/tasks', async ({ db }) => json({ tasks: await getTasks(db) }));
+route('GET', '/api/tasks', async ({ db }) => json({ tasks: await getTasks(db) }), 'user');
 
 route('PUT', '/api/tasks', async ({ db, request }) => {
   const input = await body(request);
@@ -289,9 +354,14 @@ async function weekPayload(db, monday) {
   return { monday, dates, assignments, absences: absenceRows.map(toAbsence), totals, gaps, generated: assignments.length > 0 };
 }
 
-route('GET', '/api/weeks/:monday', async ({ db, params }) => {
-  return json(await weekPayload(db, requireMonday(params.monday)));
-});
+route('GET', '/api/weeks/:monday', async ({ db, params, user }) => {
+  const week = await weekPayload(db, requireMonday(params.monday));
+  if (!isAdmin(user)) {
+    // Students see that a classmate is absent, not why.
+    week.absences = week.absences.map((a) => (a.studentId === user.studentId ? a : { ...a, reason: '' }));
+  }
+  return json(week);
+}, 'user');
 
 /** Assignments a regeneration must keep: manual edits, locked cells, absences and their replacements. */
 const KEEP_SQL = `(locked = 1 OR source = 'manual' OR status = 'absent' OR replacement_for IS NOT NULL)`;
@@ -540,10 +610,11 @@ async function refreshAbsence(db, absenceId) {
   await run(db, 'UPDATE absences SET resolution = ? WHERE id = ?', open.n ? 'pending' : 'resolved', absenceId);
 }
 
-route('GET', '/api/absences', async ({ db, url }) => {
+route('GET', '/api/absences', async ({ db, url, user }) => {
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
-  const studentId = url.searchParams.get('studentId');
+  // Students only ever list their own absences.
+  const studentId = isAdmin(user) ? url.searchParams.get('studentId') : String(user.studentId);
   const where = [];
   const args = [];
   if (from) { where.push('date >= ?'); args.push(requireDate(from, 'from')); }
@@ -553,14 +624,16 @@ route('GET', '/api/absences', async ({ db, url }) => {
   const absences = [];
   for (const r of rows) absences.push(await absenceDetail(db, r.id));
   return json({ absences });
-});
+}, 'user');
 
-route('POST', '/api/absences', async ({ db, request }) => {
+route('POST', '/api/absences', async ({ db, request, user }) => {
   const input = await body(request);
   const settings = await getSettings(db);
-  const student = await getStudent(db, intParam(input.studentId, 'studentId'));
+  const studentId = isAdmin(user) ? intParam(input.studentId, 'studentId') : user.studentId;
+  const student = await getStudent(db, studentId);
   if (!student || student.isPlaceholder) throw new HttpError(400, 'Choose a student.');
   const date = requireWeekday(requireDate(input.date));
+  if (!isAdmin(user) && date < todayISO()) throw new HttpError(400, 'You can only report absences for today or later. Ask the coordinator to record past ones.');
   const [start, end] = requireTimeRange(input.start, input.end, settings);
   const dup = await first(
     db,
@@ -595,14 +668,15 @@ route('POST', '/api/absences', async ({ db, request }) => {
   }
   if (statements.length) await db.batch(statements);
   await refreshAbsence(db, absenceId);
-  return json({ absence: await absenceDetail(db, absenceId, { withSuggestions: true }) }, 201);
-});
+  return json({ absence: await absenceDetail(db, absenceId, { withSuggestions: isAdmin(user) }) }, 201);
+}, 'user');
 
-route('GET', '/api/absences/:id', async ({ db, params }) => {
-  const absence = await absenceDetail(db, intParam(params.id, 'id'), { withSuggestions: true });
+route('GET', '/api/absences/:id', async ({ db, params, user }) => {
+  const absence = await absenceDetail(db, intParam(params.id, 'id'), { withSuggestions: isAdmin(user) });
   if (!absence) throw new HttpError(404, 'Absence not found.');
+  requireSelfOrAdmin(user, absence.studentId);
   return json({ absence });
-});
+}, 'user');
 
 route('POST', '/api/absences/:id/resolve', async ({ db, request, params }) => {
   const id = intParam(params.id, 'id');
@@ -648,10 +722,16 @@ route('POST', '/api/absences/:id/resolve', async ({ db, request, params }) => {
   return json({ absence: await absenceDetail(db, id, { withSuggestions: true }) });
 });
 
-route('DELETE', '/api/absences/:id', async ({ db, params }) => {
+route('DELETE', '/api/absences/:id', async ({ db, params, user }) => {
   const id = intParam(params.id, 'id');
   const absence = await first(db, 'SELECT * FROM absences WHERE id = ?', id);
   if (!absence) throw new HttpError(404, 'Absence not found.');
+  if (!isAdmin(user)) {
+    requireSelfOrAdmin(user, absence.student_id);
+    if (absence.resolution !== 'pending' || absence.date < todayISO()) {
+      throw new HttpError(403, 'The coordinator already handled this absence. Ask them to change it.', { code: 'forbidden' });
+    }
+  }
   const pieces = await all(db, 'SELECT id FROM assignments WHERE absence_id = ?', id);
   const statements = [];
   for (const p of pieces) statements.push(db.prepare('DELETE FROM assignments WHERE replacement_for = ?').bind(p.id));
@@ -661,7 +741,7 @@ route('DELETE', '/api/absences/:id', async ({ db, params }) => {
   );
   await db.batch(statements);
   return json({ ok: true });
-});
+}, 'user');
 
 // ---------------------------------------------------------------------------
 // Holidays
@@ -683,3 +763,72 @@ route('DELETE', '/api/holidays/:date', async ({ db, params }) => {
   await run(db, 'DELETE FROM holidays WHERE date = ?', date);
   return json({ ok: true });
 });
+
+// ---------------------------------------------------------------------------
+// Admins
+
+route('GET', '/api/admins', async ({ db, env }) => {
+  const rows = await all(db, 'SELECT email, added_by, created_at FROM admins ORDER BY email');
+  const config = parseEmailList(env.ADMIN_EMAILS);
+  return json({
+    admins: [
+      ...config.map((email) => ({ email, source: 'config', addedBy: '', createdAt: '' })),
+      ...rows.filter((r) => !config.includes(r.email)).map((r) => ({ email: r.email, source: 'app', addedBy: r.added_by, createdAt: r.created_at })),
+    ],
+  });
+});
+
+route('POST', '/api/admins', async ({ db, env, request, user }) => {
+  const email = normalizeEmail((await body(request)).email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address.');
+  if (parseEmailList(env.ADMIN_EMAILS).includes(email)) throw new HttpError(409, 'That email is already an admin.');
+  const exists = await first(db, 'SELECT email FROM admins WHERE email = ?', email);
+  if (exists) throw new HttpError(409, 'That email is already an admin.');
+  await run(db, 'INSERT INTO admins (email, added_by) VALUES (?, ?)', email, user.email);
+  return json({ ok: true }, 201);
+});
+
+route('DELETE', '/api/admins/:email', async ({ db, env, params, user }) => {
+  const email = normalizeEmail(params.email);
+  if (email === user.email) throw new HttpError(400, 'You can’t remove yourself. Ask another admin.');
+  if (parseEmailList(env.ADMIN_EMAILS).includes(email)) throw new HttpError(400, 'This admin is set in the app configuration (ADMIN_EMAILS) and can only be removed there.');
+  const res = await run(db, 'DELETE FROM admins WHERE email = ?', email);
+  if (!res.meta.changes) throw new HttpError(404, 'Admin not found.');
+  return json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Local development sign-in (only with DEV_AUTH=1 on localhost; never with Access configured)
+
+const DEV_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const devEsc = (v) => String(v).replace(/[&<>"]/g, (c) => DEV_ESC[c]);
+
+route('GET', '/api/dev/login', async ({ db, env, url }) => {
+  if (!devAuthEnabled(env, url)) return json({ error: 'Not found' }, 404);
+  const email = normalizeEmail(url.searchParams.get('email'));
+  if (email) {
+    return new Response(null, {
+      status: 302,
+      headers: { location: '/', 'set-cookie': `dev_email=${encodeURIComponent(email)}; Path=/; HttpOnly; SameSite=Lax` },
+    });
+  }
+  const admins = [...new Set([...parseEmailList(env.ADMIN_EMAILS), ...(await all(db, 'SELECT email FROM admins')).map((r) => r.email)])];
+  const students = await all(db, "SELECT first_name, last_name, email FROM students WHERE email <> '' AND active = 1 AND is_placeholder = 0 ORDER BY first_name");
+  const link = (e, label) => `<li class="ui-list__item"><div class="ui-list__main"><span class="ui-list__title">${devEsc(label)}</span><span class="ui-list__meta">${devEsc(e)}</span></div><a class="ui-btn ui-btn--sm" href="/api/dev/login?email=${encodeURIComponent(e)}">Sign in</a></li>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev sign-in</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/design-system/tokens.css"><link rel="stylesheet" href="/design-system/components.css"></head>
+<body style="background:var(--bg-page)"><main class="ui-content" style="max-width:640px;margin:0 auto">
+<div class="ui-alert tone-warning" role="status"><span class="ui-alert__icon" aria-hidden="true">!</span><div class="ui-alert__content"><p class="ui-alert__title">Local development sign-in</p><p class="ui-alert__body">In production Cloudflare Access sends a one-time code by email instead. This page only exists on localhost with DEV_AUTH=1.</p></div></div>
+<section class="ui-card"><header class="ui-card__header"><h1 class="ui-card__title">Sign in as an admin</h1></header><div class="ui-card__body"><ul class="ui-list">${admins.map((e) => link(e, 'Admin')).join('') || '<li class="ui-list__item">Set ADMIN_EMAILS in .dev.vars</li>'}</ul></div></section>
+<section class="ui-card"><header class="ui-card__header"><h2 class="ui-card__title">Sign in as a student</h2></header><div class="ui-card__body"><ul class="ui-list">${students.map((s) => link(s.email, `${s.first_name} ${s.last_name}`.trim())).join('') || '<li class="ui-list__item">No student has an email yet. Add one on their profile.</li>'}</ul></div></section>
+<form class="ui-card" method="get" action="/api/dev/login"><header class="ui-card__header"><h2 class="ui-card__title">Any email</h2></header><div class="ui-card__body"><div class="ui-field"><label class="ui-label" for="e">Email</label><input class="ui-input" id="e" name="email" type="email" required></div></div><footer class="ui-card__footer"><button class="ui-btn">Sign in</button></footer></form>
+</main></body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}, 'public');
+
+route('GET', '/api/dev/logout', async ({ env, url }) => {
+  if (!devAuthEnabled(env, url)) return json({ error: 'Not found' }, 404);
+  return new Response(null, { status: 302, headers: { location: '/api/dev/login', 'set-cookie': 'dev_email=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' } });
+}, 'public');

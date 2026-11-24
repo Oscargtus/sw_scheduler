@@ -37,7 +37,7 @@ export async function render({ root, parts, query, setQuery, navigate }) {
           </div>`}
         </div>
       </div>
-      <nav aria-label="Breadcrumb"><ol class="ui-breadcrumb"><li><a href="#/students">Students</a></li><li aria-current="page">${isNew ? 'New' : esc(fullName(s))}</li></ol></nav>
+      ${store.isAdmin ? `<nav aria-label="Breadcrumb"><ol class="ui-breadcrumb"><li><a href="#/students">Students</a></li><li aria-current="page">${isNew ? 'New' : esc(fullName(s))}</li></ol></nav>` : '<span class="ui-badge ui-badge--soft tone-success">Your profile</span>'}
     </div>
     ${tabs.length > 1 ? `<div class="ui-tabs" role="tablist" aria-label="Student sections">${tabs.map(([k, label]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="panel" aria-selected="${k === tab}" data-tab="${k}" tabindex="${k === tab ? 0 : -1}">${label}</button>`).join('')}</div>` : ''}
     <div id="panel" role="tabpanel" aria-labelledby="tab-${tab}" class="app-stack app-stack--lg"></div>`;
@@ -55,10 +55,41 @@ export async function render({ root, parts, query, setQuery, navigate }) {
   });
 
   const panel = root.querySelector('#panel');
-  if (tab === 'profile') profileTab(panel, s, { isNew, navigate });
-  if (tab === 'availability') availabilityTab(panel, s);
+  if (tab === 'profile') (store.isAdmin ? profileTab(panel, s, { isNew, navigate }) : profileReadOnly(panel, s));
+  if (tab === 'availability') (store.isAdmin ? availabilityTab(panel, s) : availabilityReadOnly(panel, s));
   if (tab === 'schedule') await scheduleTab(panel, s, query);
   if (tab === 'absences') await absencesTab(panel, s);
+}
+
+// ---------------------------------------------------------------------------
+// Students see their own details and availability; only the coordinator edits them.
+
+function profileReadOnly(panel, s) {
+  const row = (label, value) => `<dt>${label}</dt><dd>${value ? esc(value) : '<span class="app-muted">—</span>'}</dd>`;
+  panel.innerHTML = `
+    <section class="ui-card">
+      <header class="ui-card__header"><h2 class="ui-card__title">Your details</h2></header>
+      <div class="ui-card__body app-stack">
+        <dl class="app-dl">
+          ${row('Name', fullName(s))}${row('Email', s.email)}${row('Phone', s.phone)}${row('Student ID', s.studentId)}${row('Weekly hours', hours(s.weeklyCapMin))}
+        </dl>
+        <p class="app-muted">Something wrong? Ask the Financial Aid Office coordinator to update it.</p>
+      </div>
+    </section>`;
+}
+
+function availabilityReadOnly(panel, s) {
+  panel.innerHTML = `
+    <section class="ui-card">
+      <header class="ui-card__header"><h2 class="ui-card__title">Your availability</h2></header>
+      <div class="ui-card__body app-stack">
+        <dl class="app-dl">${[1, 2, 3, 4, 5].map((w) => {
+          const ranges = s.availability.filter((r) => r.weekday === w);
+          return `<dt>${WEEKDAY_NAMES[w - 1]}</dt><dd>${ranges.length ? ranges.map((r) => esc(formatRange(r.start, r.end))).join(', ') : '<span class="app-muted">Not available</span>'}</dd>`;
+        }).join('')}</dl>
+        <p class="app-muted">The schedule only uses these times. If your classes change, tell the coordinator so they can update it.</p>
+      </div>
+    </section>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +104,7 @@ function profileTab(panel, s, { isNew, navigate }) {
         <div class="ui-field"><label class="ui-label" for="p-first">First name</label><input class="ui-input" id="p-first" name="firstName" value="${esc(s.firstName)}" required maxlength="80" autocomplete="off"${ro ? ' readonly' : ''}></div>
         <div class="ui-field"><label class="ui-label" for="p-last">Last name</label><input class="ui-input" id="p-last" name="lastName" value="${esc(s.lastName)}" maxlength="80" autocomplete="off"${ro ? ' readonly' : ''}></div>
         ${ro ? '' : `
-        <div class="ui-field"><label class="ui-label" for="p-email">Email <span class="ui-label__optional">(optional)</span></label><input class="ui-input" id="p-email" name="email" type="email" value="${esc(s.email)}" maxlength="160" autocomplete="off"></div>
+        <div class="ui-field"><label class="ui-label" for="p-email">Email</label><input class="ui-input" id="p-email" name="email" type="email" value="${esc(s.email)}" maxlength="160" autocomplete="off" aria-describedby="p-email-hint"><p class="ui-hint" id="p-email-hint">${s.email ? 'Used to sign in with a one-time code.' : 'Without an email this student can’t sign in to see their schedule.'}</p></div>
         <div class="ui-field"><label class="ui-label" for="p-phone">Phone <span class="ui-label__optional">(optional)</span></label><input class="ui-input" id="p-phone" name="phone" type="tel" value="${esc(s.phone)}" maxlength="40" autocomplete="off"></div>
         <div class="ui-field"><label class="ui-label" for="p-sid">Student ID <span class="ui-label__optional">(optional)</span></label><input class="ui-input" id="p-sid" name="studentId" value="${esc(s.studentId)}" maxlength="40" autocomplete="off"></div>`}
         <div class="ui-field"><label class="ui-label" for="p-cap">${ro ? 'Maximum hours per week' : 'Weekly hours'}</label>

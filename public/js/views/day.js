@@ -28,6 +28,8 @@ export async function render({ root, parts, rerender }) {
   const dayGaps = week.gaps.filter((g) => g.date === date && !g.daily);
   const dailyGaps = week.gaps.filter((g) => g.date === date && g.daily);
 
+  const admin = store.isAdmin;
+  const me = store.me.studentId;
   const columns = [];
   for (const t of store.activeTasks) {
     const items = [
@@ -38,11 +40,11 @@ export async function render({ root, parts, rerender }) {
     lanes(items, minLanes).forEach((lane, i) => {
       columns.push({
         head: `<span class="app-cal-head-label">${i === 0 ? `${dot(t.tone)}${esc(t.name)}` : `<span class="ui-sr-only">${esc(t.name)} </span>&nbsp;`}</span>`,
-        className: 'app-cal-lane',
+        className: admin ? 'app-cal-lane' : '',
         attrs: `data-task="${t.id}" aria-label="${esc(t.name)}"`,
         events: lane.map((it) => {
           if (it.kind === 'gap') {
-            return { start: it.start, end: it.end, tone: 'danger', className: 'app-event--gap', title: 'Uncovered', tag: 'button', attrs: `data-gap="${t.id}" data-start="${it.start}" data-end="${it.end}" aria-label="Uncovered ${esc(t.name)} ${esc(formatRange(it.start, it.end))}, add someone"` };
+            return { start: it.start, end: it.end, tone: 'danger', className: 'app-event--gap', title: 'Uncovered', tag: admin ? 'button' : 'div', attrs: `data-gap="${t.id}" data-start="${it.start}" data-end="${it.end}" aria-label="Uncovered ${esc(t.name)} ${esc(formatRange(it.start, it.end))}, add someone"` };
           }
           const s = store.student(it.studentId);
           const absent = it.status === 'absent';
@@ -50,9 +52,9 @@ export async function render({ root, parts, rerender }) {
             start: it.start,
             end: it.end,
             tone: s?.isPlaceholder ? 'danger' : t.tone,
-            className: absent ? 'app-event--absent' : '',
             title: `${esc(fullName(s))}${absent ? ' · absent' : ''}`,
-            tag: 'button',
+            tag: admin ? 'button' : 'div',
+            className: [absent ? 'app-event--absent' : '', !admin && it.studentId === me ? 'app-event--mine' : ''].filter(Boolean).join(' '),
             attrs: `data-id="${it.id}" aria-label="${esc(fullName(s))}, ${esc(t.name)}, ${esc(formatRange(it.start, it.end))}${absent ? ', absent' : ''}"`,
           };
         }),
@@ -64,7 +66,7 @@ export async function render({ root, parts, rerender }) {
     <div class="ui-page-header">
       <div><h1 class="ui-page-title" tabindex="-1">Day schedule</h1><p class="app-secondary">${esc(formatDateLong(date))}</p></div>
       <div class="app-row">
-        ${info?.holiday
+        ${!admin ? '' : info?.holiday
           ? `<button class="ui-btn ui-btn--neutral" data-act="reopen">Reopen office</button>`
           : `<button class="ui-btn ui-btn--neutral" data-act="close">Mark office closed</button>
              <button class="ui-btn" data-act="add">${icon('plus', { sm: true })}Add assignment</button>`}
@@ -85,13 +87,14 @@ export async function render({ root, parts, rerender }) {
         ${info?.holiday
           ? emptyState({ title: `Office closed · ${info.holiday}`, body: 'No student shifts are scheduled on this day.' })
           : !dayAssignments.length && !dayGaps.length
-            ? emptyState({ title: 'Nothing scheduled', body: 'Generate the week schedule first, or add assignments by hand.', action: `<a class="ui-btn" href="#/week/${monday}">Go to week</a>` })
+            ? emptyState({ title: 'Nothing scheduled', body: admin ? 'Generate the week schedule first, or add assignments by hand.' : 'The coordinator hasn’t published this day yet.', action: admin ? `<a class="ui-btn" href="#/week/${monday}">Go to week</a>` : '' })
             : calendar({ columns, settings })}
       </div>
-      ${info?.holiday ? '' : `<footer class="ui-card__footer"><p class="app-muted">Click an empty spot in a column to add someone there. Click a name to change or remove it.</p></footer>`}
+      ${info?.holiday || !admin ? '' : `<footer class="ui-card__footer"><p class="app-muted">Click an empty spot in a column to add someone there. Click a name to change or remove it.</p></footer>`}
     </section>`;
 
   root.addEventListener('click', async (e) => {
+    if (!admin) return;
     try {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'add') return (await editAssignment({ date })) && rerender();

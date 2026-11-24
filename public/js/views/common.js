@@ -8,7 +8,7 @@ export const dot = (tone) => `<span class="ui-dot tone-${esc(tone)}" aria-hidden
 export function studentLink(id, { week } = {}) {
   const s = store.student(id);
   if (!s) return 'Unknown';
-  if (s.isPlaceholder) return `<span class="app-strong">${esc(s.firstName)}</span>`;
+  if (s.isPlaceholder || !store.canSee(s.id)) return `<span class="app-strong">${esc(fullName(s))}</span>`;
   const q = new URLSearchParams({ tab: 'schedule' });
   if (week) q.set('week', week);
   return `<a class="ui-link" href="#/students/${s.id}?${q}">${esc(fullName(s))}</a>`;

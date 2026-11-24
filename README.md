@@ -7,6 +7,7 @@ Student worker scheduler for the Financial Aid Office at Los Angeles City Colleg
 - Week view (by student or by task), day view (one column per task position) and each student's own schedule.
 - Absences: students report a day or hours off; the coordinator picks a replacement, uses ToFill, or leaves it uncovered.
 - ToFill: placeholder (max 20 h/week) for required positions nobody can take; replace it with a real student later.
+- Sign-in with a one-time code by email (Cloudflare Access). Coordinators (admins) manage everything; students see their own schedule, the team schedule (read-only, names only) and report or cancel their own absences.
 
 ## Stack
 
@@ -30,10 +31,14 @@ npm install
 ```
 
 ```bash
+cp .dev.vars.example .dev.vars
+```
+
+```bash
 npm run dev
 ```
 
-Open http://localhost:8787. `npm run dev` copies the design system into `public/design-system/`, applies the D1 migrations to a local database in `.wrangler/` and starts the Worker.
+Open http://localhost:8787. Locally there is no Cloudflare Access: you land on a **dev sign-in** page where you pick who to sign in as (the admin from `ADMIN_EMAILS` in `.dev.vars`, or any student with an email on their profile). `npm run dev` copies the design system into `public/design-system/`, applies the D1 migrations to a local database in `.wrangler/` and starts the Worker.
 
 ```bash
 npm test
@@ -52,6 +57,17 @@ To start over with a clean local database, stop the dev server and delete `.wran
 | Voice mail | Reference only; never auto-assigned. Assign by hand. |
 
 All of these are editable on the **Tasks** page. Regenerating a week keeps manual edits, absences and their replacements. Absent hours count toward the student's weekly hours.
+
+## Sign-in and roles
+
+| | Coordinator (admin) | Student |
+|---|---|---|
+| Who | Emails in `ADMIN_EMAILS` (config) or added on **Settings → Admins** | Active student whose profile email matches |
+| Can | Everything | See own profile, availability and schedule; see the team week/day schedule (names only); report absences for today or later; cancel own absence while it still needs cover |
+
+The Worker enforces this on every API call; the UI only hides controls. A student without an email on their profile can't sign in. An email that isn't registered sees a "You don't have access yet" page.
+
+How it works in production: Cloudflare Access sends a one-time code by email and forwards a signed token (`Cf-Access-Jwt-Assertion`). The Worker verifies that token (signature, issuer `TEAM_DOMAIN`, audience `POLICY_AUD`, expiry) before anything else, so a request that bypasses Access gets 401. If `TEAM_DOMAIN` isn't set and dev sign-in isn't enabled, the API answers 503 instead of opening up.
 
 ## Deploying to Cloudflare
 
@@ -73,14 +89,11 @@ Use a Cloudflare account dedicated to this app (not a personal or blog account),
    ```bash
    npm run deploy
    ```
+5. Turn on sign-in. In the Cloudflare dashboard open the Worker → Settings → Domains & Routes and enable **Cloudflare Access** for the `workers.dev` URL (menu names may change). Use the **One-time PIN** login method and an **Allow → Everyone** policy: the app's own list (students' emails + admins) decides who gets in.
+6. Copy the **team domain** and **AUD tag** shown when Access is enabled into `wrangler.jsonc` → `vars.TEAM_DOMAIN` and `vars.POLICY_AUD`, put your email in `vars.ADMIN_EMAILS`, and deploy again.
 
-The app is served at `https://sw-scheduler.<account>.workers.dev`.
-
-### Protect it before sharing
-
-The app has no login yet and student profiles include phone, email and student ID. Before sharing the link, turn on **Cloudflare Access** (Zero Trust, free up to 50 users) for the Worker's `workers.dev` URL (in the dashboard under the Worker's Settings → Domains & Routes; menu names may change), and allow only the office and student emails with a one-time PIN by email.
+The app is served at `https://sw-scheduler.<account>.workers.dev`. Each person who signs in uses one of the 50 free Zero Trust seats; remove people who left under Zero Trust → Users.
 
 ## Roadmap
 
-- Login and roles (admin vs. student), so students only see their own schedule.
 - Clock in / clock out.

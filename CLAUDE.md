@@ -10,6 +10,7 @@ sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City Colleg
 - `src/worker.js` JSON API under `/api/*`; `src/db.js` D1 helpers.
 - `migrations/` D1 schema + seed. Times are minutes after midnight; dates are `YYYY-MM-DD` strings.
 - `public/design-system/` is a gitignored copy made by `npm run copy-ds`; edit `design-system/` instead.
+- Auth: `src/auth.js` verifies the Cloudflare Access JWT (or the dev cookie locally) and decides the role; every route in `src/worker.js` declares its access (`'admin'` is the default, `'user'` routes check ownership inside). Never rely on the UI for permissions; students must never receive other students' email, phone, student ID, notes or absence reasons. Local sign-in needs `.dev.vars` (copy `.dev.vars.example`).
 - Scheduling rules (priorities, ToFill, rotation, absences) are summarized in `README.md`. Change generator behavior in `scheduler.js` and cover it in `tests/scheduler.test.js`.
 
 ## Repository
@@ -44,7 +45,7 @@ sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City Colleg
 ## Commands
 
 ```bash
-npm run dev      # app at http://localhost:8787 (local D1 in .wrangler/)
+npm run dev      # app at http://localhost:8787 (local D1 in .wrangler/; dev sign-in page)
 npm test         # scheduler unit tests
 ```
 
@@ -57,4 +58,4 @@ Then open http://localhost:8765/demo.html.
 ## Deployment
 
 - Separate Cloudflare account for this app (not the owner's blog account). Run `npx wrangler whoami` before any `--remote` or `deploy` command and stop if it's the wrong account.
-- No login yet: keep the deployed site behind Cloudflare Access until auth is built.
+- Production sign-in needs `TEAM_DOMAIN`, `POLICY_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` `vars`; without them the API answers 503.

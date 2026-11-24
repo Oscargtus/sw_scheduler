@@ -81,12 +81,12 @@ export function modal({ title, body, actions = [], onReady, wide = false }) {
   });
 }
 
-export async function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = false }) {
+export async function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
   const value = await modal({
     title,
     body: `<p class="app-secondary">${esc(message)}</p>`,
     actions: [
-      { label: 'Cancel', value: 'cancel', className: 'ui-btn--neutral' },
+      { label: cancelLabel, value: 'cancel', className: 'ui-btn--neutral' },
       { label: confirmLabel, value: 'ok', className: danger ? 'ui-btn--danger-soft' : '' },
     ],
   });

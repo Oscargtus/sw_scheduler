@@ -1,18 +1,19 @@
 // App shell: hash router, sidebar, theme.
 import { api, store } from './api.js';
-import { esc, showError } from './ui.js';
+import { esc } from './ui.js';
 import * as week from './views/week.js';
 import * as day from './views/day.js';
 import * as students from './views/students.js';
 import * as student from './views/student.js';
 import * as absences from './views/absences.js';
 import * as tasks from './views/tasks.js';
+import * as admins from './views/admins.js';
 
 const view = document.getElementById('view');
 const sidebar = document.getElementById('sidebar');
 
 function parseHash() {
-  const raw = location.hash.replace(/^#\/?/, '') || 'week';
+  const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs = ''] = raw.split('?');
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   return { parts, query: new URLSearchParams(qs) };
@@ -37,22 +38,36 @@ export function navigate(hash) {
   else location.hash = hash;
 }
 
+const myScheduleHash = () => `#/students/${store.me.studentId}?tab=schedule`;
+
+/** Picks the view; students are sent to their own schedule from admin-only pages. */
 function pick(parts) {
+  const admin = store.isAdmin;
+  const self = !admin && Number(parts[1]) === store.me.studentId;
   switch (parts[0]) {
     case 'week': return [week, 'week'];
     case 'day': return [day, 'day'];
-    case 'students': return parts[1] ? [student, 'students'] : [students, 'students'];
+    case 'me': return admin ? [week, 'week'] : redirect(myScheduleHash());
+    case 'students':
+      if (admin) return parts[1] ? [student, 'students'] : [students, 'students'];
+      return self ? [student, 'me'] : redirect(myScheduleHash());
     case 'absences': return [absences, 'absences'];
-    case 'tasks': return [tasks, 'tasks'];
-    default: return [week, 'week'];
+    case 'tasks': return admin ? [tasks, 'tasks'] : redirect(myScheduleHash());
+    case 'admins': return admin ? [admins, 'admins'] : redirect(myScheduleHash());
+    default: return admin ? [week, 'week'] : redirect(myScheduleHash());
   }
+}
+
+function redirect(hash) {
+  history.replaceState(null, '', hash);
+  return pick(parseHash().parts);
 }
 
 let renderSeq = 0;
 export async function render({ focus = false } = {}) {
   const seq = ++renderSeq;
+  const [mod, nav] = pick(parseHash().parts);
   const { parts, query } = parseHash();
-  const [mod, nav] = pick(parts);
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -98,10 +113,44 @@ document.getElementById('menu').addEventListener('click', () => {
   else sidebar.classList.toggle('is-collapsed');
 });
 document.getElementById('backdrop').addEventListener('click', () => sidebar.classList.remove('is-open'));
-window.addEventListener('hashchange', () => render({ focus: true }));
 
-store.load().then(() => render()).catch((err) => {
-  showError(err);
-  view.innerHTML = `<div class="ui-alert tone-danger" role="alert"><span class="ui-alert__icon" aria-hidden="true">!</span>
-    <div class="ui-alert__content"><p class="ui-alert__title">Could not reach the server</p><p class="ui-alert__body">${esc(err.message)}</p></div></div>`;
-});
+function showUser(user) {
+  document.body.dataset.userRole = user.role || 'none';
+  document.getElementById('user-box').hidden = false;
+  document.getElementById('user-email').textContent = user.email;
+  const role = document.getElementById('user-role');
+  role.textContent = user.role === 'admin' ? 'Coordinator' : user.role === 'student' ? 'Student' : 'No access';
+  role.className = `ui-badge ui-badge--soft ui-badge--sm tone-${user.role === 'admin' ? 'primary' : user.role === 'student' ? 'success' : 'neutral'}`;
+  document.getElementById('sign-out').href = user.signOutUrl;
+  if (user.role === 'student') document.querySelector('[data-nav="me"]').href = myScheduleHash();
+}
+
+function noAccess(user) {
+  view.innerHTML = `<div class="app-center ui-card ui-card--padded">
+    <div class="ui-empty">
+      <span class="ui-empty__icon"><svg class="ui-icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+      <h1 class="ui-empty__title" tabindex="-1">You don’t have access yet</h1>
+      <p class="ui-empty__body">${esc(user.email)} is not registered in the scheduler. Ask the Financial Aid Office coordinator to add this email to your student profile, then reload this page.</p>
+      <a class="ui-btn ui-btn--neutral" href="${esc(user.signOutUrl)}">Use a different email</a>
+    </div>
+  </div>`;
+}
+
+async function start() {
+  try {
+    const { user } = await api('/me');
+    store.me = user;
+    showUser(user);
+    if (!user.role) return noAccess(user);
+    document.getElementById('main-nav').hidden = false;
+    await store.load();
+    await render();
+  } catch (err) {
+    if (err.status === 401) return; // redirecting to sign-in
+    view.innerHTML = `<div class="ui-alert tone-danger" role="alert"><span class="ui-alert__icon" aria-hidden="true">!</span>
+      <div class="ui-alert__content"><p class="ui-alert__title">${err.status === 503 ? 'Sign-in is not set up' : 'Could not reach the server'}</p><p class="ui-alert__body">${esc(err.message)}</p></div></div>`;
+  }
+}
+
+window.addEventListener('hashchange', () => store.me?.role && render({ focus: true }));
+start();

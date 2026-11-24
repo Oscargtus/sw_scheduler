@@ -17,8 +17,9 @@ build/
 !.env.example
 *.log
 
-# Wrangler local state and copied design system
+# Wrangler local state, local secrets and copied design system
 .wrangler/
+.dev.vars
 public/design-system/
 
 # Source notes (data lives in migrations/0002_seed.sql)
