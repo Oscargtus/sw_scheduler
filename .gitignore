@@ -16,3 +16,11 @@ build/
 .env.*
 !.env.example
 *.log
+
+# Wrangler local state and copied design system
+.wrangler/
+public/design-system/
+
+# Source notes (data lives in migrations/0002_seed.sql)
+students.rtf
+tasks.rtf

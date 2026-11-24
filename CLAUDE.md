@@ -1,6 +1,16 @@
 # time_scheduler
 
-sw_scheduler: a scheduler for FAO student workers (calendar, shifts, bookings, team). The app itself is not built yet. The UI is defined by the design system in `design-system/`.
+sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City College) student workers. UI text is in English. The UI is defined by the design system in `design-system/`.
+
+## App structure
+
+- Cloudflare Worker + static assets + D1. No framework, no build step. Config in `wrangler.jsonc`.
+- `public/` static app: `index.html` shell, `js/app.js` hash router, `js/views/*` one module per page, `css/app.css` (app-* classes only).
+- `public/shared/` runs in both browser and Worker: `scheduler.js` (pure, deterministic generator) and `time.js`.
+- `src/worker.js` JSON API under `/api/*`; `src/db.js` D1 helpers.
+- `migrations/` D1 schema + seed. Times are minutes after midnight; dates are `YYYY-MM-DD` strings.
+- `public/design-system/` is a gitignored copy made by `npm run copy-ds`; edit `design-system/` instead.
+- Scheduling rules (priorities, ToFill, rotation, absences) are summarized in `README.md`. Change generator behavior in `scheduler.js` and cover it in `tests/scheduler.test.js`.
 
 ## Repository
 
@@ -31,9 +41,20 @@ sw_scheduler: a scheduler for FAO student workers (calendar, shifts, bookings, t
 
 - The original WowDash admin templates were only used to extract the design system. Don't search, read or copy from them, even if they're still on disk.
 
-## Local preview
+## Commands
 
+```bash
+npm run dev      # app at http://localhost:8787 (local D1 in .wrangler/)
+npm test         # scheduler unit tests
+```
+
+Design-system demo only:
 ```bash
 python3 -m http.server 8765 --directory design-system
 ```
 Then open http://localhost:8765/demo.html.
+
+## Deployment
+
+- Separate Cloudflare account for this app (not the owner's blog account). Run `npx wrangler whoami` before any `--remote` or `deploy` command and stop if it's the wrong account.
+- No login yet: keep the deployed site behind Cloudflare Access until auth is built.

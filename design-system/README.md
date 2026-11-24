@@ -141,6 +141,7 @@ Breakpoints (reference, not variables): sm 576 · md 768 · lg 992 · xl 1200 ·
 </div>
 ```
 `--start` / `--end` are absolute hours; decimals allowed (13.5 = 13:30).
+`--cal-days` sets the number of columns (default 7). Use `--cal-days: 5` for a Monday–Friday week, or any count for other column sets (e.g. one column per task).
 
 ### Utilities
 `ui-sr-only` (screen-reader-only text) · `ui-icon` / `ui-icon--sm`. Reduced motion is respected automatically.

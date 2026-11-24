@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAO Student Scheduler</title>
+<meta name="description" content="Student worker schedule for the Financial Aid Office, Los Angeles City College.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23487FFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='17' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/design-system/tokens.css">
+<link rel="stylesheet" href="/design-system/components.css">
+<link rel="stylesheet" href="/css/app.css">
+<script>
+  try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+</head>
+<body>
+<svg width="0" height="0" class="app-sprite" aria-hidden="true">
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+</svg>
+
+<a class="ui-btn ui-btn--sm app-skip" href="#view">Skip to content</a>
+
+<div class="ui-shell">
+  <aside class="ui-sidebar" id="sidebar">
+    <a class="ui-sidebar__brand" href="#/week">
+      <span class="ui-sidebar__logo"><svg class="ui-icon" aria-hidden="true"><use href="#i-cal"/></svg></span>
+      <span class="ui-sidebar__name">FAO Scheduler</span>
+    </a>
+    <nav class="ui-nav" aria-label="Main">
+      <div class="ui-nav__group">
+        <span class="ui-nav__title">Schedule</span>
+        <a class="ui-nav__link" href="#/week" data-nav="week"><svg class="ui-icon" aria-hidden="true"><use href="#i-cal"/></svg><span>Week</span></a>
+        <a class="ui-nav__link" href="#/day" data-nav="day"><svg class="ui-icon" aria-hidden="true"><use href="#i-day"/></svg><span>Day</span></a>
+      </div>
+      <div class="ui-nav__group">
+        <span class="ui-nav__title">Team</span>
+        <a class="ui-nav__link" href="#/students" data-nav="students"><svg class="ui-icon" aria-hidden="true"><use href="#i-users"/></svg><span>Students</span></a>
+        <a class="ui-nav__link" href="#/absences" data-nav="absences"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Absences</span><span class="ui-count" id="pending-count" hidden></span></a>
+      </div>
+      <div class="ui-nav__group">
+        <span class="ui-nav__title">Settings</span>
+        <a class="ui-nav__link" href="#/tasks" data-nav="tasks"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Tasks</span></a>
+      </div>
+    </nav>
+  </aside>
+  <div class="ui-sidebar-backdrop" id="backdrop"></div>
+
+  <div class="ui-shell__main">
+    <header class="ui-navbar">
+      <div class="ui-navbar__start">
+        <button class="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm" id="menu" aria-label="Toggle sidebar"><svg class="ui-icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <span class="app-navbar-title">Financial Aid Office · Student Workers</span>
+      </div>
+      <div class="ui-navbar__end">
+        <button class="ui-icon-btn" id="theme" aria-label="Toggle dark theme"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      </div>
+    </header>
+
+    <main class="ui-content" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="ui-toast-region" aria-live="polite" id="toasts"></div>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

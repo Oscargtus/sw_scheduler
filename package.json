@@ -1,0 +1,19 @@
+{
+  "name": "sw-scheduler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Student worker scheduler for the LACC Financial Aid Office",
+  "type": "module",
+  "scripts": {
+    "copy-ds": "node scripts/copy-design-system.mjs",
+    "predev": "npm run copy-ds && npm run db:migrate:local",
+    "dev": "wrangler dev --port 8787",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run copy-ds && wrangler deploy",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  }
+}
