@@ -1,6 +1,9 @@
 -- Demo data, loaded by `npm run demo` on top of a fresh local database.
 -- Only for local presentations: emails use the reserved .test domain.
 
+-- Demo coordinator (also the account the demo script uses to prepare the week).
+INSERT INTO admins (email, added_by) VALUES ('mmoreno@demo.test', 'demo');
+
 -- Every student gets a sign-in email: torry@demo.test, kristine@demo.test, …
 UPDATE students SET email = lower(first_name) || '@demo.test' WHERE is_placeholder = 0;
 

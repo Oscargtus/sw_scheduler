@@ -16,6 +16,8 @@ import { addDays, formatDateLong, formatWeekRange, mondayOf, todayISO, workingDa
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8787;
+// Must match the admin inserted by scripts/demo-data.sql.
+const DEMO_ADMIN = 'mmoreno@demo.test';
 const BASE = `http://localhost:${PORT}`;
 
 const step = (msg) => console.log(`\n▶ ${msg}`);
@@ -54,9 +56,7 @@ function devVars() {
       .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]),
   );
   if (vars.DEV_AUTH !== '1') fail('.dev.vars must contain DEV_AUTH=1 for the demo sign-in page.');
-  const admin = (vars.ADMIN_EMAILS || '').split(/[,\s]+/).find(Boolean);
-  if (!admin) fail('.dev.vars must contain ADMIN_EMAILS with at least one email.');
-  return { admin: admin.toLowerCase() };
+  return { admin: DEMO_ADMIN };
 }
 
 async function waitForServer(child) {
