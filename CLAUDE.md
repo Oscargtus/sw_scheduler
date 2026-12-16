@@ -46,6 +46,7 @@ sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City Colleg
 
 ```bash
 npm run dev      # app at http://localhost:8787 (local D1 in .wrangler/; dev sign-in page)
+npm run demo     # resets the LOCAL db, loads demo data (scripts/demo-data.sql) and a ready week
 npm test         # scheduler unit tests
 ```
 

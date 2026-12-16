@@ -46,6 +46,16 @@ npm test
 
 To start over with a clean local database, stop the dev server and delete `.wrangler/state`.
 
+### Demo for presentations
+
+```bash
+npm run demo
+```
+
+Resets the **local** database (never Cloudflare), gives every student a `<first name>@demo.test` email, loads the availability exceptions from the office notes, generates the current week, and prepares two absences: one already covered (a replacement plus ToFill) and one still pending. Then it keeps the app running at http://localhost:8787. Sign in as the coordinator (`ADMIN_EMAILS` in `.dev.vars`) or as any student, e.g. `torry@demo.test`. Stop with Ctrl+C; run it again to start the presentation over. Stop `npm run dev` first, since both use port 8787.
+
+Suggested walkthrough: Week (stats, uncovered positions, by student / by task) → Day (spreadsheet-like view, edit a shift) → Absences (cover Irene's pending absence) → Replace ToFill → Students (Torry's availability) → Admins → sign out and sign in as Torry (own schedule, team schedule without private data, report and cancel an absence).
+
 ## Scheduling rules
 
 | Task | Rule |
