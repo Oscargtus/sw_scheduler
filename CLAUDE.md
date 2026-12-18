@@ -1,6 +1,26 @@
 # time_scheduler
 
-sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City College) student workers. UI text is in English. The UI is defined by the design system in `design-system/`.
+sw_scheduler: a scheduler for the FAO (Financial Aid Office, Los Angeles City College). UI text is in English. The UI is defined by the design system in `design-system/`.
+
+## Working with the owner
+
+- The owner writes in Spanish (sometimes mixed with English): reply in Spanish. Everything in the app, code, commits and docs stays in English.
+- For any new feature or module, analyze and plan first (ask the open questions, present the plan) and only build after the owner approves. Small fixes can go straight ahead.
+- Commit only when asked; never push to GitHub without an explicit request (the repo is public).
+
+## Project status and direction
+
+- **Student workers module: done (v1)** — profiles, availability, weekly generator, week/day/student views, absences with replacements and ToFill, Cloudflare Access sign-in with coordinator/student roles, `npm run demo`.
+- **Next: staff scheduling module, in this same app and repo** (decided Dec 2026). Permanent staff (assistants, technicians, accountant, management) get assigned to public-facing posts — the Counter (financial aid window), Cranium Café and Backup — around their fixed contract schedules. The student module stays as its own section with its own coordinator role, reachable by a link. Share the core (auth, people, positions, views, design system); the staff assignment engine is new because staff hours are fixed by contract, not filled up to a cap. The owner is preparing the staff rules and exceptions; plan the module from those.
+- **Reference data:** `FA Daily Schedule.xlsx` in the project root is the office's current staff schedule. It is gitignored because it holds real full names: read it locally for structure and data, never commit it or copy names into tracked files. Sheets:
+  - *Daily Schedule* / *Next Daily Schedule*: one sheet per day, hourly rows 8:00 AM – 7:00 PM. Columns: Counter (up to 3 + Backup), Cranium Café (up to 5 + Backup), Tech-Day, and free columns (Workshop, Meeting, Liaison Office Hours, FA Projects). A header block gives each person's day status (In, In late, WFH, Out, Day Off) and counts of their Counter (W) and Cranium Café (C) hours. Cranium Café and Counter closing hours vary by day.
+  - *Staff*: roster by role (Assistants, Technicians A/B, Accountant, Management) with shift (A-Shift, B-Shift, Part Time, 9/80), working hours that can differ by weekday, remote day, lunch time (can differ by day) and fixed Liaison Hours; plus the dropdown lists of statuses and activity types.
+  - *Registration Assistants*: temporary assignments with date ranges.
+- Data model today (`migrations/0001_schema.sql`, `0003_auth.sql`): `students`, `availability`, `tasks`, `assignments`, `absences`, `holidays`, `settings`, `admins`.
+
+## Glossary
+
+- **Cranium Café**: virtual front desk (chat/video); remote staff can cover it. **Counter**: the in-person financial aid window. **Welcome Center**: student-worker front desk. **ToFill**: placeholder for open student positions.
 
 ## App structure
 
@@ -16,7 +36,8 @@ sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City Colleg
 ## Repository
 
 - GitHub repository: `Oscargtus/sw_scheduler` (public), remote `origin`, branch `main`. This folder is the project root.
-- Never commit the WowDash template folders (licensed third-party code) — keep them out of the repo.
+- Never commit the WowDash template folders (licensed third-party code) or office spreadsheets (`*.xlsx`, real names) — keep them out of the repo.
+- Work on a feature branch off `main` (e.g. `feature/staff-module`) and merge when the owner approves.
 
 ## Design system — source of truth
 
@@ -47,7 +68,7 @@ sw_scheduler: a scheduler for FAO (Financial Aid Office, Los Angeles City Colleg
 ```bash
 npm run dev      # app at http://localhost:8787 (local D1 in .wrangler/; dev sign-in page)
 npm run demo     # resets the LOCAL db, loads demo data (scripts/demo-data.sql) and a ready week
-npm test         # scheduler unit tests
+npm test         # scheduler and auth unit tests
 ```
 
 Design-system demo only:
@@ -61,3 +82,5 @@ Then open http://localhost:8765/demo.html.
 - Separate Cloudflare account for this app (not the owner's blog account). Run `npx wrangler whoami` before any `--remote` or `deploy` command and stop if it's the wrong account.
 - Production sign-in needs `TEAM_DOMAIN` and `POLICY_AUD` in `wrangler.jsonc` `vars` and the `ADMIN_EMAILS` secret (`npx wrangler secret put ADMIN_EMAILS`; never commit emails, the repo is public). Without them the API answers 503.
 - Production: Worker and D1 database `sw-scheduler`, URL https://sw-scheduler.sw-scheduler.workers.dev.
+- Status (Dec 2026): deployed, but Cloudflare Access is not enabled yet (the owner still has to set up Zero Trust Free), so the API answers 503. `TEAM_DOMAIN`/`POLICY_AUD` are empty and the `ADMIN_EMAILS` secret is not set. Steps are in `README.md` → Deploying.
+- `.claude/launch.json` has `app` (`npm run dev`) and `demo` (`npm run demo`) preview configs.

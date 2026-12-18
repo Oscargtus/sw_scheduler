@@ -25,3 +25,8 @@ public/design-system/
 # Source notes (data lives in migrations/0002_seed.sql)
 students.rtf
 tasks.rtf
+
+# Office reference spreadsheets (real staff names) — read locally, never commit
+*.xlsx
+*.xls
+~$*

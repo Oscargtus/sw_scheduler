@@ -1,6 +1,6 @@
 # sw_scheduler
 
-Student worker scheduler for the Financial Aid Office at Los Angeles City College.
+Scheduler for the Financial Aid Office at Los Angeles City College. The student workers module is built; a staff scheduling module is planned next in the same app.
 
 - Student profiles (name, contact, student ID, weekly hours, notes) and weekly availability.
 - Automatic weekly schedule, Monday–Friday 8:00 AM – 4:00 PM, that respects availability, weekly hours (20 h; Towanda 25 h) and task priorities, rotating tasks every 2 hours.
@@ -18,7 +18,8 @@ public/           static app (index.html, css/, js/, shared/)
 public/shared/    code used by both the browser and the Worker (scheduler, time helpers)
 src/              Worker API (/api/*)
 migrations/       D1 schema and seed data
-tests/            node --test unit tests for the scheduler
+tests/            node --test unit tests (scheduler, sign-in)
+scripts/          design-system copy, demo setup (demo.mjs, demo-data.sql)
 design-system/    tokens.css, components.css, README (source of truth for UI)
 ```
 
@@ -109,4 +110,5 @@ The app is served at `https://sw-scheduler.<account>.workers.dev`. Each person w
 
 ## Roadmap
 
+- Staff scheduling module: assign permanent staff to the Counter, Cranium Café and Backup around their contract shifts, lunches, remote days and liaison hours, with daily exceptions instead of a new schedule every day.
 - Clock in / clock out.
